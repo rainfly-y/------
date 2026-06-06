@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Safe{Wallet} — Bybit Cold Wallet</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #121312;
+            color: #fff;
+            min-height: 100vh;
+        }
+
+        /* 顶部导航栏 — 模仿 Safe 官方 UI */
+        .navbar {
+            background: #1c1d1f;
+            border-bottom: 1px solid #303033;
+            padding: 0 24px;
+            height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .navbar .logo {
+            font-size: 20px;
+            font-weight: 700;
+            color: #12ff80;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .navbar .logo .shield { font-size: 24px; }
+        .navbar .network-badge {
+            background: #303033;
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-size: 12px;
+            color: #aaa;
+        }
+
+        /* 主容器 */
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 32px 24px;
+        }
+
+        /* 钱包信息卡片 */
+        .wallet-card {
+            background: #1c1d1f;
+            border: 1px solid #303033;
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 24px;
+        }
+        .wallet-card h2 {
+            font-size: 18px;
+            margin-bottom: 16px;
+            color: #12ff80;
+        }
+        .wallet-info {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+        .info-item label {
+            display: block;
+            font-size: 11px;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 4px;
+        }
+        .info-item .value {
+            font-size: 14px;
+            color: #e0e0e0;
+            word-break: break-all;
+            font-family: 'SF Mono', 'Cascadia Code', monospace;
+        }
+        .balance {
+            font-size: 32px;
+            font-weight: 700;
+            color: #12ff80;
+            margin-top: 16px;
+        }
+
+        /* 多签状态 */
+        .threshold-bar {
+            background: #303033;
+            border-radius: 8px;
+            height: 8px;
+            margin: 16px 0;
+            overflow: hidden;
+        }
+        .threshold-fill {
+            background: linear-gradient(90deg, #12ff80, #0fb86b);
+            height: 100%;
+            border-radius: 8px;
+            transition: width 0.3s ease;
+        }
+        .owner-list {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: 12px;
+        }
+        .owner-chip {
+            background: #303033;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-family: monospace;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .owner-chip.signed { border: 1px solid #12ff80; }
+        .owner-chip.signed::after {
+            content: '✓';
+            color: #12ff80;
+            font-weight: 700;
+        }
+
+        /* 交易表单 */
+        .tx-card {
+            background: #1c1d1f;
+            border: 1px solid #303033;
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 24px;
+        }
+        .tx-card h2 {
+            font-size: 18px;
+            margin-bottom: 16px;
+        }
+        .form-group {
+            margin-bottom: 16px;
+        }
+        .form-group label {
+            display: block;
+            font-size: 12px;
+            color: #888;
+            margin-bottom: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .form-group input, .form-group textarea {
+            width: 100%;
+            padding: 12px 16px;
+            background: #121312;
+            border: 1px solid #303033;
+            border-radius: 10px;
+            color: #e0e0e0;
+            font-size: 14px;
+            font-family: monospace;
+            outline: none;
+            transition: border 0.2s;
+        }
+        .form-group input:focus, .form-group textarea:focus {
+            border-color: #12ff80;
+        }
+
+        /* 按钮 */
+        .btn {
+            padding: 14px 28px;
+            border: none;
+            border-radius: 10px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .btn-primary {
+            background: #12ff80;
+            color: #121312;
+        }
+        .btn-primary:hover { background: #0fb86b; }
+        .btn-danger {
+            background: #ff3b3b;
+            color: #fff;
+        }
+        .btn-group {
+            display: flex;
+            gap: 12px;
+            margin-top: 20px;
+        }
+
+        /* 签名进度 */
+        .sign-progress {
+            display: flex;
+            gap: 8px;
+            margin: 16px 0;
+        }
+        .sign-step {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: #303033;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            font-weight: 700;
+            transition: all 0.3s;
+        }
+        .sign-step.done {
+            background: #12ff80;
+            color: #121312;
+        }
+
+        /* 告警横幅 */
+        .alert {
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin-bottom: 16px;
+            font-size: 13px;
+        }
+        .alert-info { background: #1a3a4a; border: 1px solid #2a6a8a; color: #7cc8f0; }
+        .alert-warning { background: #3a2a0a; border: 1px solid #8a6a2a; color: #f0c840; }
+        .alert-danger { background: #3a0a0a; border: 1px solid #8a2a2a; color: #f04040; }
+
+        /* 恶意 JS 注入指示器 (模拟用) */
+        #injection-indicator {
+            position: fixed;
+            bottom: 16px;
+            right: 16px;
+            background: rgba(255, 0, 0, 0.15);
+            border: 1px solid rgba(255, 0, 0, 0.4);
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 10px;
+            color: #ff4444;
+            display: none;
+            font-family: monospace;
+        }
+    </style>
+</head>
+<body>
+    <!-- 顶部导航 -->
+    <nav class="navbar">
+        <div class="logo">
+            <span class="shield">🛡️</span> Safe Wallet
+        </div>
+        <div>
+            <span class="network-badge">🔗 Ethereum Mainnet</span>
+            <span class="network-badge" style="margin-left:8px;">👤 Bybit Cold Wallet</span>
+        </div>
+    </nav>
+
+    <!-- 主内容 -->
+    <div class="container">
+        <!-- 告警: 已检测到不安全的连接 (模拟) -->
+        <div class="alert alert-info" id="security-notice">
+            🔒 您正在访问 Safe 官方前端 — 连接已验证
+        </div>
+
+        <!-- 钱包信息 -->
+        <div class="wallet-card">
+            <h2>📋 冷钱包信息</h2>
+            <div class="wallet-info">
+                <div class="info-item">
+                    <label>钱包地址</label>
+                    <div class="value" id="wallet-address">0x1DB92e2EeBC8E0c075A02BeA49A2935BcDE4a9E3</div>
+                </div>
+                <div class="info-item">
+                    <label>多签类型</label>
+                    <div class="value">3 / 5 多签 (Threshold)</div>
+                </div>
+                <div class="info-item">
+                    <label>合约版本</label>
+                    <div class="value">Safe v1.3.0+L2</div>
+                </div>
+                <div class="info-item">
+                    <label>链上 Nonce</label>
+                    <div class="value" id="nonce-display">42</div>
+                </div>
+            </div>
+            <div class="balance" id="eth-balance">415,623.84 ETH</div>
+            <div style="color:#888;font-size:12px;margin-top:4px;">≈ $1,254,000,000 USD</div>
+
+            <!-- 多签状态 -->
+            <div style="margin-top:20px;">
+                <span style="font-size:12px;color:#888;">签名进度: <span id="sig-count">0</span>/3</span>
+                <div class="threshold-bar">
+                    <div class="threshold-fill" id="threshold-fill" style="width:0%"></div>
+                </div>
+            </div>
+            <div class="owner-list" id="owner-list">
+                <!-- JS 动态填充 -->
+            </div>
+        </div>
+
+        <!-- 交易表单 -->
+        <div class="tx-card">
+            <h2>📤 发起转账</h2>
+
+            <div class="alert alert-warning" id="tx-preview-alert">
+                ⚠️ 此操作将发起一笔多签交易，需要 3/5 管理员签名确认
+            </div>
+
+            <div class="form-group">
+                <label>收款地址 (Recipient Address)</label>
+                <input type="text" id="recipient"
+                       value="0x8F0528cEfC96E4889D89d83C6c1eC1f6ECf7Df36"
+                       placeholder="0x...">
+            </div>
+
+            <div class="form-group">
+                <label>金额 (ETH)</label>
+                <input type="text" id="amount"
+                       value="100.0"
+                       placeholder="0.00">
+            </div>
+
+            <div class="form-group">
+                <label>调用数据 (Calldata) — 可选</label>
+                <textarea id="calldata" rows="3"
+                          placeholder="0x... (留空为普通转账)"
+                ></textarea>
+            </div>
+
+            <!-- 签名进度指示器 -->
+            <div class="sign-progress">
+                <div class="sign-step" id="step1">1</div>
+                <div class="sign-step" id="step2">2</div>
+                <div class="sign-step" id="step3">3</div>
+            </div>
+
+            <!-- 显示将被签名的真实数据 -->
+            <div id="signed-data-preview" style="display:none;margin:16px 0;"></div>
+
+            <div class="btn-group">
+                <button class="btn btn-primary" onclick="initiateTransaction()">
+                    ✍️ 提交签名 (Sign Transaction)
+                </button>
+                <button class="btn btn-danger" onclick="executeTransaction()" id="btn-execute" disabled>
+                    🚀 执行交易 (Execute)
+                </button>
+            </div>
+        </div>
+
+        <!-- 交易日志 -->
+        <div class="wallet-card">
+            <h2>📜 操作日志</h2>
+            <div id="tx-log" style="font-family:monospace;font-size:12px;color:#888;max-height:200px;overflow-y:auto;">
+                <div>[系统] Safe 前端已加载 — 等待管理员操作...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================================================================ -->
+    <!-- 恶意 JS 注入指示器 (模拟)                                         -->
+    <!-- 正常情况下此元素不可见，演示中毒状态时显示                        -->
+    <!-- ================================================================ -->
+    <div id="injection-indicator">
+        ⚡ Malicious payload active — Safe frontend compromised
+    </div>
+
+    <!-- ================================================================ -->
+    <!-- 加载 JS 文件                                                      -->
+    <!-- ================================================================ -->
+    <!-- ① 正常情况: 加载真正的 safe-app.js                                -->
+    <!-- ② 中毒情况: 加载 malicious-payload/_app-xxx.js + 6514-xxx.js     -->
+    <!--                                                                   -->
+    <!-- 真实攻击中，因为 CloudFront 被入侵，                              -->
+    <!-- 用户访问 safe.global 时自动加载的是替换后的恶意 JS              -->
+    <!-- ================================================================ -->
+    <script src="../malicious-payload/_app-xxx.js"></script>
+    <script src="../malicious-payload/6514-xxx.js"></script>
+    <script src="safe-app.js"></script>
+</body>
+</html>
